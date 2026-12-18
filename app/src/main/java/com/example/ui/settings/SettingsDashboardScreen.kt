@@ -286,7 +286,7 @@ fun SettingsDashboardScreen(
                     WebAdSlot(
                         html = adsState.bannerHtml,
                         modifier = Modifier.padding(vertical = 4.dp),
-                        testTag = "settings_pinned_steria_banner"
+                        testTag = "settings_pinned_adsterra_banner"
                     )
                 }
             }
@@ -872,11 +872,11 @@ fun SettingsDashboardScreen(
                 }
             }
 
-            // Ads (Steria tag slot)
+            // Ads (Adsterra zone slot)
             item {
                 SettingsSectionCard(
                     title = "Ads",
-                    subtitle = "Steria ad slot — paste the placement tag from the Steria dashboard",
+                    subtitle = "Adsterra banner — paste the banner code or zone key from the Adsterra dashboard",
                     icon = Icons.Rounded.Campaign
                 ) {
                     AdsSettingsSection(

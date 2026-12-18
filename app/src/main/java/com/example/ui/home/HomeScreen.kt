@@ -490,7 +490,7 @@ fun HomeScreen(
                 }
             }
 
-            // Steria Banner Ad visible cleanly on Home Screen above Dock
+            // Adsterra Banner Ad visible cleanly on Home Screen above Dock
             if (showHomeAds && !isDrawerOpen) {
                 Surface(
                     color = dockContainerColor.copy(alpha = 0.75f),
@@ -502,7 +502,7 @@ fun HomeScreen(
                     WebAdSlot(
                         html = adsState.bannerHtml,
                         modifier = Modifier.padding(vertical = 2.dp),
-                        testTag = "home_steria_banner"
+                        testTag = "home_adsterra_banner"
                     )
                 }
             }

@@ -1,18 +1,20 @@
 package com.example.ads
 
 /**
- * Steria ad inventory — the one place the provider's tags live in the build.
- *
- * Steria serves creatives as HTML/JS tags (script or iframe snippet per placement).
- * Paste the tag from your Steria dashboard into [DEFAULT_BANNER_HTML] and rebuild,
- * or paste it at runtime in Settings -> Ads (stored in SharedPreferences, no rebuild).
+ * Adsterra ad inventory — the one place the placement lives in the build.
+ * Paste the banner snippet (or just the zone key) into [DEFAULT_BANNER_INPUT] and rebuild,
+ * or set it at runtime in Settings -> Ads (stored in SharedPreferences, no rebuild).
  */
 object AdConfig {
-    const val PROVIDER_NAME = "Steria"
+    const val PROVIDER_NAME = "Adsterra"
 
-    /** Banner placement tag. Empty = slot stays hidden until a tag is pasted in Settings. */
-    const val DEFAULT_BANNER_HTML = ""
+    /** Banner snippet or bare zone key. Empty = slot stays hidden until set in Settings. */
+    const val DEFAULT_BANNER_INPUT = ""
 
-    /** Height of the banner slot in dp. Matches the 320x50 / 300x50 tag size. */
+    /** Standard mobile banner size used when only a bare zone key is supplied. */
+    const val BANNER_WIDTH = 320
+    const val BANNER_HEIGHT = 50
+
+    /** Slot height in dp for a 50px banner plus padding. */
     const val BANNER_HEIGHT_DP = 58
 }

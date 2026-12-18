@@ -22,43 +22,67 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ads.AdConfig
 import com.example.ads.AdsManager
+import com.example.ads.Adsterra
 import com.example.ads.WebAdSlot
 
 @Composable
 fun AdsSettingsSection(onNotify: (String) -> Unit) {
     val context = LocalContext.current
     val adsState by AdsManager.state.collectAsStateWithLifecycle()
-    var draftBanner by remember(adsState.bannerHtml) { mutableStateOf(adsState.bannerHtml) }
+    var draftInput by remember(adsState.bannerInput) { mutableStateOf(adsState.bannerInput) }
+    val draftKey = Adsterra.extractKey(draftInput)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingSwitchRow(
             title = "${AdConfig.PROVIDER_NAME} Ads",
-            subtitle = if (adsState.bannerReady) "Banner slot active" else "No banner tag configured",
+            subtitle = if (adsState.bannerReady) {
+                "Banner slot active — zone ${adsState.bannerKey}"
+            } else {
+                "No banner zone configured"
+            },
             checked = adsState.enabled,
             onCheckedChange = { AdsManager.setEnabled(context, it) },
-            testTag = "toggle_steria_ads"
+            testTag = "toggle_adsterra_ads"
         )
 
         OutlinedTextField(
-            value = draftBanner,
-            onValueChange = { draftBanner = it },
-            label = { Text("${AdConfig.PROVIDER_NAME} banner tag (HTML / script)") },
+            value = draftInput,
+            onValueChange = { draftInput = it },
+            label = { Text("${AdConfig.PROVIDER_NAME} banner snippet or zone key") },
             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            minLines = 4,
+            minLines = 3,
             maxLines = 8,
             modifier = Modifier.fillMaxWidth()
         )
 
+        Text(
+            text = when {
+                draftInput.isBlank() -> "Paste the Adsterra banner code (or just the zone key). " +
+                    "A bare key is wrapped into the standard 320x50 invoke tag."
+                draftKey.isNotEmpty() -> "Zone key detected: $draftKey"
+                else -> "No Adsterra zone key found in that text yet."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (draftKey.isNotEmpty()) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+
         Button(
             onClick = {
-                AdsManager.setBannerHtml(context, draftBanner)
+                AdsManager.setBannerInput(context, draftInput)
                 onNotify(
-                    if (draftBanner.isBlank()) "Banner tag cleared"
-                    else "${AdConfig.PROVIDER_NAME} banner tag saved"
+                    when {
+                        draftInput.isBlank() -> "Banner zone cleared"
+                        draftKey.isEmpty() -> "Saved, but no Adsterra zone key was found"
+                        else -> "Adsterra banner zone saved"
+                    }
                 )
             }
         ) {
-            Text("Save Tag & Reload")
+            Text("Save Zone & Reload")
         }
 
         if (adsState.bannerReady) {
@@ -75,16 +99,9 @@ fun AdsSettingsSection(onNotify: (String) -> Unit) {
                 WebAdSlot(
                     html = adsState.bannerHtml,
                     modifier = Modifier.padding(vertical = 4.dp),
-                    testTag = "settings_steria_preview"
+                    testTag = "settings_adsterra_preview"
                 )
             }
-        } else {
-            Text(
-                text = "Paste the banner placement tag from the ${AdConfig.PROVIDER_NAME} dashboard. " +
-                    "The slot stays hidden until a tag is saved.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

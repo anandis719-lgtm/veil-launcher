@@ -29,7 +29,7 @@ fun WebAdSlot(
     html: String,
     modifier: Modifier = Modifier,
     height: Dp = AdConfig.BANNER_HEIGHT_DP.dp,
-    testTag: String = "steria_ad_slot"
+    testTag: String = "adsterra_ad_slot"
 ) {
     if (html.isBlank()) return
 
