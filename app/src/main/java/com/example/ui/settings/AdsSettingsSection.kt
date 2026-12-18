@@ -34,8 +34,9 @@ import com.example.ads.Adsterra
 import com.example.ads.WebAdSlot
 
 /**
- * Five-zone Adsterra control surface. Every placement has a built-in operator zone key; the
- * operator can override any single zone with a pasted snippet/URL/key, reset it, or preview it.
+ * Five-zone Adsterra control surface. Every placement already renders its built-in operator
+ * zone key with zero setup; this section is optional — override a zone with a snippet/URL/key,
+ * reset it, or preview it.
  */
 @Composable
 fun AdsSettingsSection(onNotify: (String) -> Unit) {
@@ -46,7 +47,7 @@ fun AdsSettingsSection(onNotify: (String) -> Unit) {
         SettingSwitchRow(
             title = "${AdConfig.PROVIDER_NAME} Ads",
             subtitle = if (adsState.enabled) {
-                "${adsState.readyPlacements.size} of ${AdConfig.AdPlacement.entries.size} zones live"
+                "${adsState.readyPlacements.size} of ${AdConfig.AdPlacement.entries.size} built-in zones active"
             } else {
                 "All ad slots disabled"
             },
@@ -59,14 +60,20 @@ fun AdsSettingsSection(onNotify: (String) -> Unit) {
             ZoneEditor(
                 placement = placement,
                 currentInput = adsState.inputFor(placement),
+                isOverridden = adsState.isOverridden(placement),
                 ready = adsState.readyFor(placement),
+                previewHtml = adsState.htmlFor(placement),
                 onSave = { input ->
                     AdsManager.setZoneInput(context, placement, input)
+                    val clean = input.trim()
+                    val valid = clean.isNotEmpty() &&
+                        clean != placement.defaultInput &&
+                        Adsterra.extractKey(clean).isNotEmpty()
                     onNotify(
-                        if (Adsterra.extractKey(input).isNotEmpty() || input.trim().startsWith("<")) {
-                            "${placement.label} saved"
+                        if (valid) {
+                            "${placement.label} override saved"
                         } else {
-                            "${placement.label} saved — no zone key found, using built-in"
+                            "${placement.label} — built-in zone active"
                         }
                     )
                 },
@@ -78,8 +85,9 @@ fun AdsSettingsSection(onNotify: (String) -> Unit) {
         }
 
         Text(
-            text = "Tags are rendered in a WebView. Each zone keeps its native ${AdConfig.PROVIDER_NAME} " +
-                "size and is scaled to the available width; tall zones are height-capped.",
+            text = "Built-in ${AdConfig.PROVIDER_NAME} zones render automatically in a WebView. " +
+                "Each zone keeps its native size and scales to the available width; tall zones are height-capped. " +
+                "Override fields are optional.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -90,7 +98,9 @@ fun AdsSettingsSection(onNotify: (String) -> Unit) {
 private fun ZoneEditor(
     placement: AdConfig.AdPlacement,
     currentInput: String,
+    isOverridden: Boolean,
     ready: Boolean,
+    previewHtml: String,
     onSave: (String) -> Unit,
     onReset: () -> Unit
 ) {
@@ -121,7 +131,11 @@ private fun ZoneEditor(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = if (ready) "LIVE · ${placement.width}×${placement.height}" else "NOT RENDERING",
+                        text = when {
+                            !ready -> "NOT RENDERING"
+                            isOverridden -> "LIVE · custom override · ${placement.width}×${placement.height}"
+                            else -> "LIVE · built-in · ${placement.width}×${placement.height}"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (ready) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.error
@@ -138,7 +152,7 @@ private fun ZoneEditor(
             OutlinedTextField(
                 value = draftInput,
                 onValueChange = { draftInput = it },
-                label = { Text("Snippet, invoke URL or zone key") },
+                label = { Text("Optional override — snippet, URL or zone key") },
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 minLines = 2,
                 maxLines = 5,
@@ -147,9 +161,11 @@ private fun ZoneEditor(
 
             Text(
                 text = when {
-                    draftInput.isBlank() -> "Blank restores the built-in ${placement.label} zone."
-                    draftKey.isNotEmpty() -> "Zone key: $draftKey"
-                    else -> "No Adsterra zone key detected in that text."
+                    draftInput.isBlank() -> "Blank keeps the built-in ${placement.label} zone."
+                    draftKey.isNotEmpty() && draftInput.trim() != placement.defaultInput ->
+                        "Override zone key: $draftKey"
+                    draftKey.isNotEmpty() -> "Built-in zone key active."
+                    else -> "No Adsterra zone key detected — Save keeps the built-in zone."
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (draftKey.isNotEmpty()) MaterialTheme.colorScheme.primary
@@ -161,14 +177,14 @@ private fun ZoneEditor(
                     onClick = { onSave(draftInput) },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Save Zone")
+                    Text("Save Override")
                 }
                 OutlinedButton(onClick = onReset) {
                     Text("Reset")
                 }
             }
 
-            if (previewOpen && ready) {
+            if (previewOpen && previewHtml.isNotBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
@@ -176,11 +192,13 @@ private fun ZoneEditor(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     WebAdSlot(
-                        html = AdsManager.state.value.htmlFor(placement),
+                        html = previewHtml,
                         widthPx = placement.width,
                         heightPx = placement.height,
-                        maxSlotHeight = 220.dp,
-                        modifier = Modifier.padding(vertical = 4.dp),
+                        maxSlotHeight = 200.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
                         testTag = "ad_zone_preview_${placement.slotId}"
                     )
                 }

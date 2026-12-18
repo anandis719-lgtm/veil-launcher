@@ -14,6 +14,9 @@ data class AdsState(
     fun inputFor(placement: AdConfig.AdPlacement): String =
         zoneInputs[placement]?.takeIf { it.isNotBlank() } ?: placement.defaultInput
 
+    /** True when the operator has stored a valid override for this zone. */
+    fun isOverridden(placement: AdConfig.AdPlacement): Boolean = zoneInputs.containsKey(placement)
+
     /** Zone key parsed out of the current input ("" when nothing usable). */
     fun keyFor(placement: AdConfig.AdPlacement): String = Adsterra.extractKey(inputFor(placement))
 
@@ -34,7 +37,9 @@ data class AdsState(
 }
 
 /**
- * Prefs-backed holder for the five Adsterra zones. No SDK — each WebView slot renders its tag.
+ * Prefs-backed holder for the five Adsterra zones. All five built-in zones are active by
+ * default — no SDK and no user setup. Settings overrides are optional and validated on load:
+ * a blank, legacy, or unparsable stored value is ignored so the built-in key always renders.
  */
 object AdsManager {
     private const val PREFS_NAME = "adsterra_ads_prefs"
@@ -47,19 +52,24 @@ object AdsManager {
 
     fun initialize(context: Context) {
         val prefs = prefs(context)
-        val legacy = prefs.getString(LEGACY_BANNER_INPUT, null)
-        val zones = AdConfig.AdPlacement.entries.associateWith { placement ->
-            prefs.getString(KEY_ZONE_PREFIX + placement.slotId, null)
-                ?: if (placement == AdConfig.AdPlacement.HOME_DOCK && !legacy.isNullOrBlank()) {
-                    legacy
-                } else {
-                    placement.defaultInput
+        if (prefs.contains(LEGACY_BANNER_INPUT)) {
+            prefs.edit().remove(LEGACY_BANNER_INPUT).apply()
+        }
+        val overrides = buildMap {
+            AdConfig.AdPlacement.entries.forEach { placement ->
+                val stored = prefs.getString(KEY_ZONE_PREFIX + placement.slotId, null)?.trim()
+                if (!stored.isNullOrEmpty() &&
+                    stored != placement.defaultInput &&
+                    Adsterra.extractKey(stored).isNotEmpty()
+                ) {
+                    put(placement, stored)
                 }
+            }
         }
         _state.value = AdsState(
             initialized = true,
             enabled = prefs.getBoolean(KEY_ENABLED, true),
-            zoneInputs = zones
+            zoneInputs = overrides
         )
     }
 
@@ -68,20 +78,33 @@ object AdsManager {
         _state.value = _state.value.copy(enabled = enabled)
     }
 
-    /** Store a per-zone override. Blank input restores the built-in operator key. */
+    /**
+     * Store a per-zone override. Blank, built-in, or unparsable input clears the override so
+     * the built-in operator zone stays active.
+     */
     fun setZoneInput(context: Context, placement: AdConfig.AdPlacement, input: String) {
-        val clean = input.trim().ifBlank { placement.defaultInput }
-        prefs(context).edit().putString(KEY_ZONE_PREFIX + placement.slotId, clean).apply()
-        _state.value = _state.value.copy(
-            zoneInputs = _state.value.zoneInputs + (placement to clean)
-        )
+        val clean = input.trim()
+        val valid = clean.isNotEmpty() &&
+            clean != placement.defaultInput &&
+            Adsterra.extractKey(clean).isNotEmpty()
+        val editor = prefs(context).edit().remove(LEGACY_BANNER_INPUT)
+        val current = _state.value
+        if (valid) {
+            editor.putString(KEY_ZONE_PREFIX + placement.slotId, clean).apply()
+            _state.value = current.copy(zoneInputs = current.zoneInputs + (placement to clean))
+        } else {
+            editor.remove(KEY_ZONE_PREFIX + placement.slotId).apply()
+            _state.value = current.copy(zoneInputs = current.zoneInputs - placement)
+        }
     }
 
     fun resetZoneInput(context: Context, placement: AdConfig.AdPlacement) {
-        prefs(context).edit().remove(KEY_ZONE_PREFIX + placement.slotId).apply()
-        _state.value = _state.value.copy(
-            zoneInputs = _state.value.zoneInputs + (placement to placement.defaultInput)
-        )
+        prefs(context).edit()
+            .remove(KEY_ZONE_PREFIX + placement.slotId)
+            .remove(LEGACY_BANNER_INPUT)
+            .apply()
+        val current = _state.value
+        _state.value = current.copy(zoneInputs = current.zoneInputs - placement)
     }
 
     private fun prefs(context: Context) =

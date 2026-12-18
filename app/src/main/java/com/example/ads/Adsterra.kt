@@ -3,20 +3,17 @@ package com.example.ads
 /**
  * Adsterra placement helpers.
  *
- * Operator-supplied banner snippet looks like:
- *   <script type="text/javascript">
- *     atOptions = { 'key' : 'c48cac3d...', 'format' : 'iframe', 'height' : 50, 'width' : 320, 'params' : {} };
- *   </script>
- *   <script type="text/javascript" src="https://bancadeltempoidea.org/22/c48cac3d.../invoke.js"></script>
- *
- * [renderHtml] accepts either a full snippet (kept verbatim), a full invoke URL, or the bare
- * zone key. Bare keys/URLs are rebuilt into the operator's exact two-script tag with the
- * dimensions of the placement that requested them.
+ * The operator's dashboard tag serves the invoker from the zone path directly:
+ *   https://bancadeltempoidea.org/22/<zoneKey>
+ * (the older `.../<zoneKey>/invoke.js` path 404s on this host and is kept only for parsing
+ * legacy input). Built-in tags rebuild at runtime from the zone key + placement dimensions,
+ * so no Settings setup is ever required. [renderHtml] also accepts a pasted full snippet
+ * (kept verbatim), a full URL, or a bare zone key.
  */
 object Adsterra {
     private val hostKeyPatterns = listOf(
         Regex("bancadeltempoidea\\.org/(?:22/)?([A-Za-z0-9_-]+)(?:/invoke\\.js)?"),
-        Regex("highperformanceformat\\.com/([A-Za-z0-9_-]+)/invoke\\.js")
+        Regex("highperformanceformat\\.com/([A-Za-z0-9_-]+)(?:/invoke\\.js)?")
     )
     private val atOptionsKeyPattern = Regex("'key'\\s*:\\s*'([A-Za-z0-9_-]+)'")
     private val doubleQuotedKeyPattern = Regex("\"key\"\\s*:\\s*\"([A-Za-z0-9_-]+)\"")
@@ -50,7 +47,7 @@ object Adsterra {
                     'params' : {}
                 };
             </script>
-            <script data-cfasync="false" type="text/javascript" src="${AdConfig.INVOKE_HOST}/$k/invoke.js"></script>
+            <script type="text/javascript" src="${AdConfig.INVOKE_HOST}/$k"></script>
         """.trimIndent()
     }
 

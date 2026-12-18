@@ -17,7 +17,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +46,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -65,12 +63,15 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -289,20 +290,31 @@ fun HomeScreen(
                         }
                     }
                 }
-                // Single-finger vertical swipe: up -> drawer, down -> quick search
+                // Single-finger vertical swipe: up -> drawer, down -> quick search.
+                // Runs on the final pass and ignores consumed changes so page scrolling
+                // inside HomePageContent is never stolen by the launcher gesture.
                 .pointerInput(Unit) {
-                    var totalDragY = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { totalDragY = 0f },
-                        onVerticalDrag = { _, dragAmount ->
-                            totalDragY += dragAmount
-                            if (totalDragY < -110f && !isDrawerOpen) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var totalDragY = 0f
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Final)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            if (change.isConsumed) {
+                                totalDragY = 0f
+                                continue
+                            }
+                            totalDragY += change.positionChange().y
+                            if (totalDragY < -90f && !isDrawerOpen) {
                                 isDrawerOpen = true
-                            } else if (totalDragY > 110f && !isDrawerOpen && !isQuickSearchOpen) {
+                                break
+                            } else if (totalDragY > 90f && !isDrawerOpen && !isQuickSearchOpen) {
                                 isQuickSearchOpen = true
+                                break
                             }
                         }
-                    )
+                    }
                 }
         ) {
             // Optional gentle banner when not default launcher (never forces user)
@@ -404,7 +416,7 @@ fun HomeScreen(
             }
 
             // Adsterra wide header zone (468×60) — scaled to the available width
-            if (headerAdHtml.isNotBlank() && !isDrawerOpen) {
+            if (headerAdHtml.isNotBlank()) {
                 Surface(
                     color = dockContainerColor.copy(alpha = 0.55f),
                     shape = RoundedCornerShape(12.dp),
@@ -417,7 +429,9 @@ fun HomeScreen(
                         widthPx = AdConfig.AdPlacement.HOME_HEADER.width,
                         heightPx = AdConfig.AdPlacement.HOME_HEADER.height,
                         maxSlotHeight = 80.dp,
-                        modifier = Modifier.padding(vertical = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
                         testTag = "home_adsterra_header"
                     )
                 }
@@ -513,7 +527,7 @@ fun HomeScreen(
             }
 
             // Adsterra banner above Dock (320×50)
-            if (dockAdHtml.isNotBlank() && !isDrawerOpen) {
+            if (dockAdHtml.isNotBlank()) {
                 Surface(
                     color = dockContainerColor.copy(alpha = 0.75f),
                     shape = RoundedCornerShape(12.dp),
@@ -526,7 +540,9 @@ fun HomeScreen(
                         widthPx = AdConfig.AdPlacement.HOME_DOCK.width,
                         heightPx = AdConfig.AdPlacement.HOME_DOCK.height,
                         maxSlotHeight = 64.dp,
-                        modifier = Modifier.padding(vertical = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
                         testTag = "home_adsterra_banner"
                     )
                 }
@@ -882,6 +898,8 @@ private fun HomePageContent(
 
     val hSpace = settings.gridSpacing.horizontalDp.dp
     val vSpace = settings.gridSpacing.verticalDp.dp
+    val currentOnEmptyTap by rememberUpdatedState(onEmptyTap)
+    val currentOnEmptyLongPress by rememberUpdatedState(onEmptyLongPress)
 
     Column(
         verticalArrangement = Arrangement.spacedBy(vSpace),
@@ -890,8 +908,8 @@ private fun HomePageContent(
             .verticalScroll(rememberScrollState())
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { onEmptyTap() },
-                    onLongPress = { onEmptyLongPress() }
+                    onTap = { currentOnEmptyTap() },
+                    onLongPress = { currentOnEmptyLongPress() }
                 )
             }
             .padding(horizontal = hSpace, vertical = 8.dp)

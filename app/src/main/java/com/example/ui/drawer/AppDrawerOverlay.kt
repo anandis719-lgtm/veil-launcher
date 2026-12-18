@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -121,7 +122,7 @@ fun AppDrawerOverlay(
     val suggestedApps = remember(apps, settings.hiddenPackages, settings.appLaunchCounts) {
         apps.filter { it.packageName !in settings.hiddenPackages }
             .sortedByDescending { settings.appLaunchCounts[it.key] ?: 0 }
-            .take(settings.gridColumns.coerceIn(4, 5))
+            .take(settings.gridColumns.coerceIn(4, 6))
     }
 
     val filteredApps = remember(apps, settings.hiddenPackages, searchQuery, selectedCategory, settings.drawerSort, settings.appLaunchCounts) {
@@ -348,7 +349,7 @@ fun AppDrawerOverlay(
                                         html = drawerAdHtml,
                                         widthPx = AdConfig.AdPlacement.DRAWER_TOP.width,
                                         heightPx = AdConfig.AdPlacement.DRAWER_TOP.height,
-                                        maxSlotHeight = 320.dp,
+                                        maxSlotHeight = 220.dp,
                                         testTag = "drawer_adsterra_banner"
                                     )
                                 }
@@ -387,6 +388,9 @@ fun AppDrawerOverlay(
                                                 )
                                             }
                                         }
+                                        repeat((settings.gridColumns - suggestedApps.size).coerceAtLeast(0)) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
                                     HorizontalDivider(
                                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
@@ -417,17 +421,17 @@ fun AppDrawerOverlay(
                     if (activeLetters.size > 3 && settings.drawerSort == DrawerSortOption.NAME_ASC) {
                         val headerOffset = (if (drawerAdHtml.isNotBlank()) 1 else 0) +
                             (if (showSuggestions) 1 else 0)
-                        Column(
+                        LazyColumn(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .padding(end = 6.dp, top = 8.dp, bottom = 16.dp)
                         ) {
-                            activeLetters.forEach { letter ->
+                            items(activeLetters) { letter ->
                                 Text(
                                     text = letter.toString(),
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
@@ -442,7 +446,7 @@ fun AppDrawerOverlay(
                                                 }
                                             }
                                         }
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                        .padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
                         }

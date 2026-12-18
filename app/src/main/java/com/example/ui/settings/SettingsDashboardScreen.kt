@@ -297,7 +297,12 @@ fun SettingsDashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
                         if (showBackArrow) {
                             IconButton(
                                 onClick = onBack,
@@ -647,21 +652,29 @@ fun SettingsDashboardScreen(
                 }
             }
 
-            // Certificate: 160×600 Adsterra tower zone (controlled height)
+            // 2c. 160×600 Adsterra tower zone (height-capped so it never fills the screen)
             item {
                 val towerHtml = adsState.htmlFor(AdConfig.AdPlacement.SETTINGS_TOWER)
                 if (towerHtml.isNotBlank()) {
-                    Box(
-                        contentAlignment = Alignment.Center,
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        WebAdSlot(
-                            html = towerHtml,
-                            widthPx = AdConfig.AdPlacement.SETTINGS_TOWER.width,
-                            heightPx = AdConfig.AdPlacement.SETTINGS_TOWER.height,
-                            maxSlotHeight = 600.dp,
-                            testTag = "settings_adsterra_tower"
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                        ) {
+                            WebAdSlot(
+                                html = towerHtml,
+                                widthPx = AdConfig.AdPlacement.SETTINGS_TOWER.width,
+                                heightPx = AdConfig.AdPlacement.SETTINGS_TOWER.height,
+                                maxSlotHeight = 280.dp,
+                                testTag = "settings_adsterra_tower"
+                            )
+                        }
                     }
                 }
             }
@@ -878,7 +891,7 @@ fun SettingsDashboardScreen(
             item {
                 SettingsSectionCard(
                     title = "Ads",
-                    subtitle = "Adsterra banner — paste the banner code or zone key from the Adsterra dashboard",
+                    subtitle = "Adsterra ads are built in and active automatically — optional per-zone overrides below",
                     icon = Icons.Rounded.Campaign
                 ) {
                     AdsSettingsSection(

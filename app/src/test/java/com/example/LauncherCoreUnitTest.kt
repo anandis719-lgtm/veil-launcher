@@ -69,20 +69,20 @@ class LauncherCoreUnitTest {
     }
 
     @Test
-    fun `Bare Adsterra key is wrapped into the bancadeltempoidea invoke tag`() {
+    fun `Bare Adsterra key is wrapped into the bancadeltempoidea zone tag`() {
         val key = "c48cac3d5c97c3626726018498e6bf08"
         val tag = Adsterra.renderHtml(key)
         assertTrue(tag.contains("atOptions"))
         assertTrue(tag.contains("'key' : '$key'"))
         assertTrue(tag.contains("'width' : 320"))
         assertTrue(tag.contains("'height' : 50"))
-        assertTrue(tag.contains("https://bancadeltempoidea.org/22/$key/invoke.js"))
-        assertTrue(tag.contains("data-cfasync") || tag.contains("invoke.js"))
+        assertTrue(tag.contains("src=\"https://bancadeltempoidea.org/22/$key\""))
+        assertFalse(tag.contains("/invoke.js"))
 
         val custom = Adsterra.renderHtml(key, width = 468, height = 60)
         assertTrue(custom.contains("'width' : 468"))
         assertTrue(custom.contains("'height' : 60"))
-        assertTrue(custom.contains("bancadeltempoidea.org/22/$key/invoke.js"))
+        assertTrue(custom.contains("src=\"https://bancadeltempoidea.org/22/$key\""))
     }
 
     @Test
@@ -101,7 +101,8 @@ class LauncherCoreUnitTest {
             assertTrue(html.contains("'key' : '${placement.zoneKey}'"))
             assertTrue(html.contains("'width' : ${placement.width}"))
             assertTrue(html.contains("'height' : ${placement.height}"))
-            assertTrue(html.contains("https://bancadeltempoidea.org/22/${placement.zoneKey}/invoke.js"))
+            assertTrue(html.contains("src=\"https://bancadeltempoidea.org/22/${placement.zoneKey}\""))
+            assertFalse(html.contains("/invoke.js"))
             assertEquals(placement.zoneKey, live.keyFor(placement))
         }
     }
