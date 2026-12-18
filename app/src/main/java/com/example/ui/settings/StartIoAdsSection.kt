@@ -72,6 +72,9 @@ fun StartIoAdsSection(
                     if (adState.testAdsEnabled) "Test Preview" else "Real Live Ads",
                     highlight = adState.sdkInitialized
                 )
+                if (adState.sdkInitError.isNotBlank()) {
+                    AdStatusLine("SDK Init Error", adState.sdkInitError)
+                }
                 AdStatusLine(
                     "Valid App-Open Ads (15/day)",
                     "${adState.dailyAdsShown} / ${adState.maxDailyAds} today (${adState.remainingDailyAds()} left)",

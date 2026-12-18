@@ -104,6 +104,7 @@ data class StartIoAdCenterState(
     val accountId: String = StartIoAdManager.ACCOUNT_ID,
     val appId: String = StartIoAdManager.APP_ID,
     val sdkInitialized: Boolean = false,
+    val sdkInitError: String = "",
     val testAdsEnabled: Boolean = false,
     val homeAdsEnabled: Boolean = true,
     val appOpenAdsEnabled: Boolean = true,
@@ -160,7 +161,7 @@ object StartIoAdManager {
     private const val KEY_APP_OPEN_ADS_ENABLED = "app_open_ads_enabled"
     private const val KEY_SPLASH_ENABLED = "splash_enabled"
     private const val KEY_RETURN_ENABLED = "return_enabled"
-    private const val KEY_TEST_ADS_ENABLED = "test_ads_mode_v5"
+    private const val KEY_TEST_ADS_ENABLED = "test_ads_mode_v6"
     private const val KEY_DAILY_DATE = "daily_ad_date"
     private const val KEY_DAILY_COUNT = "daily_ad_count"
     private const val KEY_DAILY_BANNER_COUNT = "daily_banner_count"
@@ -240,7 +241,9 @@ object StartIoAdManager {
         val appOpenAdsEnabled = prefs.getBoolean(KEY_APP_OPEN_ADS_ENABLED, true)
         val splashEnabled = prefs.getBoolean(KEY_SPLASH_ENABLED, true)
         val returnEnabled = prefs.getBoolean(KEY_RETURN_ENABLED, false)
-        val defaultTestAds = false
+        // Debug builds default to Start.io test inventory ON, so a debug APK shows an ad
+        // even when the app id has no live inventory yet. Release builds never use test mode.
+        val defaultTestAds = BuildConfig.DEBUG
         val testAdsEnabled = if (BuildConfig.DEBUG) prefs.getBoolean(KEY_TEST_ADS_ENABLED, defaultTestAds) else false
         val lastAutoAdMs = prefs.getLong(KEY_LAST_AUTO_AD_MS, 0L)
         val rewardCount = prefs.getInt(KEY_REWARD_COUNT, 0)
@@ -267,61 +270,93 @@ object StartIoAdManager {
             )
         }
 
-        runCatching {
-            val appCtx = context.applicationContext
-            val resolvedAppId = runCatching {
-                appCtx.getString(R.string.startapp_app_id).ifBlank { APP_ID }
-            }.getOrDefault(APP_ID)
+        val appCtx = context.applicationContext
+        val resolvedAppId = runCatching {
+            appCtx.getString(R.string.startapp_app_id).ifBlank { APP_ID }
+        }.getOrDefault(APP_ID)
 
-            // Consent must be recorded BEFORE init() so the SDK is allowed to request ads.
-            // Setting it afterwards (the old order) left the request pipeline without a consent
-            // flag, which Start.io answers with an empty response = no ad ever displays.
+        // Test mode is a static SDK flag read when metadata requests are built. Set it
+        // before init() (and again on completion) so the very first metadata request
+        // already carries testAdsEnabled=true in debug builds.
+        runCatching { StartAppSDK.setTestAdsEnabled(testAdsEnabled) }
+        runCatching { StartAppSDK.enableReturnAds(returnEnabled) }
+
+        fun schedulePreloads() {
+            // Stagger background ad preloads so Banner, Video, and Native don't burst simultaneously
+            mainHandler.postDelayed({ preloadAppOpenInterstitial(appCtx) }, 700L)
+            mainHandler.postDelayed({ loadNativeAd(appCtx, forceReload = false) }, 1_400L)
+        }
+
+        fun completeSdkInit(fromCallback: Boolean) {
+            val firstCompletion = initCompleted.compareAndSet(false, true)
+            if (!firstCompletion && !fromCallback) return
+            runCatching { StartAppSDK.setTestAdsEnabled(_state.value.testAdsEnabled) }
+            // Consent is stateful: calling it before init() triggers a metadata request
+            // inside StartAppSDK without an initialized SDK. Record it once init has been
+            // dispatched (callback or fallback), before any ad request is issued.
+            // First call writes the preference and refreshes metadata; later calls are no-ops.
             runCatching {
                 StartAppSDK.setUserConsent(appCtx, "pas", System.currentTimeMillis(), true)
             }
-            StartAppSDK.setTestAdsEnabled(testAdsEnabled)
-            StartAppSDK.enableReturnAds(returnEnabled)
-
-            fun completeSdkInit() {
-                if (!initCompleted.compareAndSet(false, true)) return
-                StartAppSDK.setTestAdsEnabled(_state.value.testAdsEnabled)
-                lastNativeFailureMs = 0L
-                lastPreloadFailureMs = 0L
-                // Inline slots are authorized on every device. Blocking them on emulators was why
-                // banner/MREC only ever rendered the "Tap to load" placeholder.
+            lastNativeFailureMs = 0L
+            lastPreloadFailureMs = 0L
+            // Inline slots are authorized on every device. Blocking them on emulators was why
+            // banner/MREC only ever rendered the "Tap to load" placeholder.
+            // This state update is unconditional and exception-safe so a thrown SDK call can
+            // never leave the UI stuck in "Initializing…".
+            _state.update {
+                it.copy(
+                    sdkInitialized = true,
+                    sdkInitError = if (fromCallback) "" else it.sdkInitError,
+                    inlineLoadAuthorized = true,
+                    bannerCooldownUntilMs = 0L,
+                    mrecCooldownUntilMs = 0L
+                )
+            }
+            if (firstCompletion && emulator) {
                 _state.update {
                     it.copy(
-                        sdkInitialized = true,
-                        inlineLoadAuthorized = true,
-                        bannerCooldownUntilMs = 0L,
-                        mrecCooldownUntilMs = 0L
+                        bannerStatus = "Loading…",
+                        mrecStatus = "Loading…",
+                        videoStatus = "Ready (emulator)",
+                        interstitialStatus = "Ready (emulator)",
+                        nativeStatus = "Loading…"
                     )
                 }
-                if (emulator) {
-                    _state.update {
-                        it.copy(
-                            bannerStatus = "Loading…",
-                            mrecStatus = "Loading…",
-                            videoStatus = "Ready (emulator)",
-                            interstitialStatus = "Ready (emulator)",
-                            nativeStatus = "Loading…"
-                        )
-                    }
-                }
-                // Stagger background ad preloads so Banner, Video, and Native don't burst simultaneously
-                mainHandler.postDelayed({ preloadAppOpenInterstitial(appCtx) }, 700L)
-                mainHandler.postDelayed({ loadNativeAd(appCtx, forceReload = false) }, 1_400L)
             }
+            if (firstCompletion || fromCallback) {
+                schedulePreloads()
+            }
+        }
 
+        val initDispatched = runCatching {
             StartAppSDK.initParams(appCtx, resolvedAppId)
                 .setAccountId(ACCOUNT_ID)
                 .setCallback {
-                    completeSdkInit()
+                    completeSdkInit(fromCallback = true)
                 }
                 .init()
+            true
+        }.getOrElse { err ->
+            val msg = err.message ?: "init error"
+            _state.update {
+                it.copy(
+                    sdkInitError = msg,
+                    bannerStatus = "SDK init failed: $msg",
+                    mrecStatus = "SDK init failed: $msg",
+                    nativeStatus = "SDK init failed: $msg"
+                )
+            }
+            false
+        }
 
-            // Fallback in case network callback is slow so UI never stays uninitialized
-            mainHandler.postDelayed({ completeSdkInit() }, 2_500L)
+        if (initDispatched) {
+            // Fallback in case network callback is slow so UI never stays uninitialized.
+            // Scheduled outside init's runCatching so a synchronous throw cannot cancel it.
+            mainHandler.postDelayed({ completeSdkInit(fromCallback = false) }, 2_500L)
+        } else {
+            // Init failed synchronously; still unblock the UI so retries can run.
+            mainHandler.postDelayed({ completeSdkInit(fromCallback = false) }, 300L)
         }
     }
 
@@ -439,6 +474,10 @@ object StartIoAdManager {
         lastNativeFailureMs = 0L
         preloadedAppOpenAd = null
         runCatching { StartAppSDK.setTestAdsEnabled(effective) }
+        // Test mode is carried in metadata requests; refresh metadata after a runtime toggle.
+        runCatching {
+            if (_state.value.sdkInitialized) StartAppSDK.startNewSession(context.applicationContext)
+        }
         _state.update {
             it.copy(
                 testAdsEnabled = effective,
