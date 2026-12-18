@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Veil Launcher</string>
+    <string name="launcher_settings_title">Veil Settings</string>
+    <string name="set_default_launcher">Set as Default Launcher</string>
+    <string name="default_launcher_active">Default Launcher Active</string>
+    <string name="default_launcher_inactive">Not Default Launcher</string>
+    <string name="hide_launcher_icon">Hide My Launcher Icon</string>
+    <string name="show_launcher_icon">Show My Launcher Icon</string>
+    <string name="device_admin_description">Protects Veil Launcher from accidental uninstallation while active as your Default Launcher with its app icon hidden.</string>
+    <string name="startapp_app_id">211624780</string>
+</resources>

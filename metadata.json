@@ -1,0 +1,6 @@
+{
+  "name": "Veil Launcher",
+  "description": "Customizable Android home launcher with hidden app icon mode, secret PIN & gesture access, app drawer, folders, and widgets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
