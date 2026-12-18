@@ -8,34 +8,58 @@ import kotlinx.coroutines.flow.asStateFlow
 data class AdsState(
     val initialized: Boolean = false,
     val enabled: Boolean = true,
-    val bannerInput: String = AdConfig.DEFAULT_BANNER_INPUT
+    val zoneInputs: Map<AdConfig.AdPlacement, String> = emptyMap()
 ) {
-    /** Adsterra zone key parsed out of [bannerInput] ("" when nothing usable is stored). */
-    val bannerKey: String get() = Adsterra.extractKey(bannerInput)
+    /** Raw input for a zone: operator override when present, otherwise the built-in key. */
+    fun inputFor(placement: AdConfig.AdPlacement): String =
+        zoneInputs[placement]?.takeIf { it.isNotBlank() } ?: placement.defaultInput
 
-    /** Final HTML handed to the WebView slot ("" when ads are off or no input). */
-    val bannerHtml: String get() = if (enabled) Adsterra.renderHtml(bannerInput) else ""
+    /** Zone key parsed out of the current input ("" when nothing usable). */
+    fun keyFor(placement: AdConfig.AdPlacement): String = Adsterra.extractKey(inputFor(placement))
 
-    val bannerReady: Boolean get() = bannerHtml.isNotBlank()
+    /** Final HTML handed to the WebView slot ("" when ads are off or the input is unusable). */
+    fun htmlFor(placement: AdConfig.AdPlacement): String =
+        if (enabled) {
+            Adsterra.renderHtml(inputFor(placement), placement.width, placement.height)
+        } else {
+            ""
+        }
+
+    fun readyFor(placement: AdConfig.AdPlacement): Boolean = htmlFor(placement).isNotBlank()
+
+    val readyPlacements: List<AdConfig.AdPlacement>
+        get() = AdConfig.AdPlacement.entries.filter { readyFor(it) }
+
+    val anyReady: Boolean get() = readyPlacements.isNotEmpty()
 }
 
 /**
- * Prefs-backed holder for the Adsterra placement. No SDK — the WebView slot renders the tag.
+ * Prefs-backed holder for the five Adsterra zones. No SDK — each WebView slot renders its tag.
  */
 object AdsManager {
     private const val PREFS_NAME = "adsterra_ads_prefs"
     private const val KEY_ENABLED = "ads_enabled"
-    private const val KEY_BANNER_INPUT = "banner_input"
+    private const val KEY_ZONE_PREFIX = "zone_"
+    private const val LEGACY_BANNER_INPUT = "banner_input"
 
     private val _state = MutableStateFlow(AdsState())
     val state: StateFlow<AdsState> = _state.asStateFlow()
 
     fun initialize(context: Context) {
         val prefs = prefs(context)
+        val legacy = prefs.getString(LEGACY_BANNER_INPUT, null)
+        val zones = AdConfig.AdPlacement.entries.associateWith { placement ->
+            prefs.getString(KEY_ZONE_PREFIX + placement.slotId, null)
+                ?: if (placement == AdConfig.AdPlacement.HOME_DOCK && !legacy.isNullOrBlank()) {
+                    legacy
+                } else {
+                    placement.defaultInput
+                }
+        }
         _state.value = AdsState(
             initialized = true,
             enabled = prefs.getBoolean(KEY_ENABLED, true),
-            bannerInput = prefs.getString(KEY_BANNER_INPUT, null) ?: AdConfig.DEFAULT_BANNER_INPUT
+            zoneInputs = zones
         )
     }
 
@@ -44,10 +68,20 @@ object AdsManager {
         _state.value = _state.value.copy(enabled = enabled)
     }
 
-    fun setBannerInput(context: Context, input: String) {
-        val clean = input.trim()
-        prefs(context).edit().putString(KEY_BANNER_INPUT, clean).apply()
-        _state.value = _state.value.copy(bannerInput = clean)
+    /** Store a per-zone override. Blank input restores the built-in operator key. */
+    fun setZoneInput(context: Context, placement: AdConfig.AdPlacement, input: String) {
+        val clean = input.trim().ifBlank { placement.defaultInput }
+        prefs(context).edit().putString(KEY_ZONE_PREFIX + placement.slotId, clean).apply()
+        _state.value = _state.value.copy(
+            zoneInputs = _state.value.zoneInputs + (placement to clean)
+        )
+    }
+
+    fun resetZoneInput(context: Context, placement: AdConfig.AdPlacement) {
+        prefs(context).edit().remove(KEY_ZONE_PREFIX + placement.slotId).apply()
+        _state.value = _state.value.copy(
+            zoneInputs = _state.value.zoneInputs + (placement to placement.defaultInput)
+        )
     }
 
     private fun prefs(context: Context) =

@@ -98,6 +98,7 @@ import com.example.ui.components.WallpaperBackground
 import com.example.ui.components.WidgetActionDialog
 import com.example.ui.components.WidgetPickerSheet
 import com.example.ui.drawer.AppDrawerOverlay
+import com.example.ads.AdConfig
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 
@@ -141,7 +142,8 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { settings.pageCount.coerceAtLeast(1) })
     val adsState by AdsManager.state.collectAsStateWithLifecycle()
-    val showHomeAds = adsState.bannerReady
+    val headerAdHtml = adsState.htmlFor(AdConfig.AdPlacement.HOME_HEADER)
+    val dockAdHtml = adsState.htmlFor(AdConfig.AdPlacement.HOME_DOCK)
 
     var isDrawerOpen by remember { mutableStateOf(false) }
     var isQuickSearchOpen by remember { mutableStateOf(false) }
@@ -401,6 +403,26 @@ fun HomeScreen(
                 }
             }
 
+            // Adsterra wide header zone (468×60) — scaled to the available width
+            if (headerAdHtml.isNotBlank() && !isDrawerOpen) {
+                Surface(
+                    color = dockContainerColor.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                ) {
+                    WebAdSlot(
+                        html = headerAdHtml,
+                        widthPx = AdConfig.AdPlacement.HOME_HEADER.width,
+                        heightPx = AdConfig.AdPlacement.HOME_HEADER.height,
+                        maxSlotHeight = 80.dp,
+                        modifier = Modifier.padding(vertical = 2.dp),
+                        testTag = "home_adsterra_header"
+                    )
+                }
+            }
+
             val isStockPhone = settings.launcherStyle == LauncherStylePreset.STOCK_PHONE
 
             // Top Search Bar in MODERN_GLASS mode
@@ -490,8 +512,8 @@ fun HomeScreen(
                 }
             }
 
-            // Adsterra Banner Ad visible cleanly on Home Screen above Dock
-            if (showHomeAds && !isDrawerOpen) {
+            // Adsterra banner above Dock (320×50)
+            if (dockAdHtml.isNotBlank() && !isDrawerOpen) {
                 Surface(
                     color = dockContainerColor.copy(alpha = 0.75f),
                     shape = RoundedCornerShape(12.dp),
@@ -500,7 +522,10 @@ fun HomeScreen(
                         .padding(vertical = 4.dp)
                 ) {
                     WebAdSlot(
-                        html = adsState.bannerHtml,
+                        html = dockAdHtml,
+                        widthPx = AdConfig.AdPlacement.HOME_DOCK.width,
+                        heightPx = AdConfig.AdPlacement.HOME_DOCK.height,
+                        maxSlotHeight = 64.dp,
                         modifier = Modifier.padding(vertical = 2.dp),
                         testTag = "home_adsterra_banner"
                     )
@@ -847,6 +872,8 @@ private fun HomePageContent(
     val pageItems = remember(settings.homeItems, pageIndex) {
         settings.homeItems.filter { it.page == pageIndex }
     }
+    val adsState by AdsManager.state.collectAsStateWithLifecycle()
+    val inlineAdHtml = adsState.htmlFor(AdConfig.AdPlacement.HOME_INLINE)
     val widgets = remember(pageItems) { pageItems.filterIsInstance<HomeItem.WidgetItem>() }
     val gridItems = remember(pageItems) {
         pageItems.filter { it !is HomeItem.WidgetItem }
@@ -927,6 +954,30 @@ private fun HomePageContent(
                 }
                 repeat(settings.gridColumns - rowItems.size) {
                     Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+
+        if (pageIndex == 0 && inlineAdHtml.isNotBlank()) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+            ) {
+                Surface(
+                    color = Color(0x55101828),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.testTag("home_adsterra_inline_surface")
+                ) {
+                    WebAdSlot(
+                        html = inlineAdHtml,
+                        widthPx = AdConfig.AdPlacement.HOME_INLINE.width,
+                        heightPx = AdConfig.AdPlacement.HOME_INLINE.height,
+                        maxSlotHeight = 280.dp,
+                        modifier = Modifier.padding(4.dp),
+                        testTag = "home_adsterra_inline"
+                    )
                 }
             }
         }

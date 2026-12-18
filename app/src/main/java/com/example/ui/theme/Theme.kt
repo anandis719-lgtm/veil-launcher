@@ -23,8 +23,8 @@ private val LauncherShapes = Shapes(
 @Composable
 fun VeilLauncherTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
-    accentPalette: AccentPalette = AccentPalette.ELECTRIC_CYAN,
-    fontChoice: FontChoice = FontChoice.PLUS_JAKARTA_SANS,
+    accentPalette: AccentPalette = AccentPalette.ONEPLUS_RED,
+    fontChoice: FontChoice = FontChoice.OUTFIT,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {

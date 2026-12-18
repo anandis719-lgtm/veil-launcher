@@ -71,7 +71,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.InstalledAppsRepository
+import com.example.ads.AdConfig
+import com.example.ads.AdsManager
+import com.example.ads.WebAdSlot
 import com.example.model.AppCategory
 import com.example.model.DrawerSortOption
 import com.example.model.HomeItem
@@ -108,6 +112,8 @@ fun AppDrawerOverlay(
     var selectedAppForMenu by remember { mutableStateOf<InstalledAppInfo?>(null) }
     var folderDialogApp by remember { mutableStateOf<InstalledAppInfo?>(null) }
     val context = LocalContext.current
+    val adsState by AdsManager.state.collectAsStateWithLifecycle()
+    val drawerAdHtml = adsState.htmlFor(AdConfig.AdPlacement.DRAWER_TOP)
 
     val gridState = rememberLazyGridState()
     val coroutineScope = rememberCoroutineScope()
@@ -330,6 +336,25 @@ fun AppDrawerOverlay(
                             .weight(1f)
                             .fillMaxHeight()
                     ) {
+                        if (drawerAdHtml.isNotBlank()) {
+                            item(span = { GridItemSpan(settings.gridColumns) }) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp)
+                                ) {
+                                    WebAdSlot(
+                                        html = drawerAdHtml,
+                                        widthPx = AdConfig.AdPlacement.DRAWER_TOP.width,
+                                        heightPx = AdConfig.AdPlacement.DRAWER_TOP.height,
+                                        maxSlotHeight = 320.dp,
+                                        testTag = "drawer_adsterra_banner"
+                                    )
+                                }
+                            }
+                        }
+
                         if (showSuggestions) {
                             item(span = { GridItemSpan(settings.gridColumns) }) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -390,7 +415,8 @@ fun AppDrawerOverlay(
 
                     // A-Z fast index rail (when sorted A-Z)
                     if (activeLetters.size > 3 && settings.drawerSort == DrawerSortOption.NAME_ASC) {
-                        val headerOffset = if (showSuggestions) 1 else 0
+                        val headerOffset = (if (drawerAdHtml.isNotBlank()) 1 else 0) +
+                            (if (showSuggestions) 1 else 0)
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,

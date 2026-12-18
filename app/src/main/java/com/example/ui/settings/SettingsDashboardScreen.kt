@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -68,6 +67,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ads.AdConfig
 import com.example.ads.AdsManager
 import com.example.ads.WebAdSlot
 import com.example.core.LauncherComponentState
@@ -274,23 +274,6 @@ fun SettingsDashboardScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            if (adsState.bannerReady) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 3.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                ) {
-                    WebAdSlot(
-                        html = adsState.bannerHtml,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        testTag = "settings_pinned_adsterra_banner"
-                    )
-                }
-            }
-        },
         containerColor = MaterialTheme.colorScheme.background,
         modifier = Modifier.fillMaxSize()
     ) { innerPadding ->
@@ -351,7 +334,7 @@ fun SettingsDashboardScreen(
             item {
                 SettingsSectionCard(
                     title = "Launcher UI Style",
-                    subtitle = "Choose native Stock Phone feel or Modern Glass look",
+                    subtitle = "OnePlus Oxygen default, Stock Phone feel, or Modern Glass look",
                     icon = Icons.Rounded.Palette
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -660,6 +643,25 @@ fun SettingsDashboardScreen(
                         Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Unlock & Open Veil App Info (Uninstall)")
+                    }
+                }
+            }
+
+            // Certificate: 160×600 Adsterra tower zone (controlled height)
+            item {
+                val towerHtml = adsState.htmlFor(AdConfig.AdPlacement.SETTINGS_TOWER)
+                if (towerHtml.isNotBlank()) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        WebAdSlot(
+                            html = towerHtml,
+                            widthPx = AdConfig.AdPlacement.SETTINGS_TOWER.width,
+                            heightPx = AdConfig.AdPlacement.SETTINGS_TOWER.height,
+                            maxSlotHeight = 600.dp,
+                            testTag = "settings_adsterra_tower"
+                        )
                     }
                 }
             }

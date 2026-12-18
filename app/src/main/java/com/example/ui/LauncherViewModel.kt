@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.VeilLauncherApp
@@ -65,6 +66,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val notices: SharedFlow<UiNotice> = _notices.asSharedFlow()
 
     private var hasPromptedUninstallProtection = false
+    private var lastPinVerifiedAtMs = -1L
+    private val pinGateWindowMs = 15_000L
+
+    private fun isPinGateOpen(): Boolean {
+        val cur = settings.value
+        if (!cur.secretPinEnabled) return true
+        if (lastPinVerifiedAtMs < 0L) return false
+        return SystemClock.elapsedRealtime() - lastPinVerifiedAtMs <= pinGateWindowMs
+    }
 
     init {
         viewModelScope.launch {
@@ -151,9 +161,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun openAppInfo(packageName: String) = appsRepository.openAppInfo(packageName)
+    fun openAppInfo(packageName: String) {
+        if (!isPinGateOpen()) {
+            _notices.tryEmit(UiNotice.Error("App Info is locked. Enter your Secret PIN first."))
+            return
+        }
+        appsRepository.openAppInfo(packageName)
+    }
 
     fun requestUninstall(packageName: String) {
+        if (!isPinGateOpen()) {
+            _notices.tryEmit(UiNotice.Error("Uninstall is locked. Enter your Secret PIN first."))
+            return
+        }
         val allowed = appsRepository.requestUninstall(packageName)
         if (!allowed) {
             _notices.tryEmit(
@@ -163,6 +183,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun disableUninstallProtection() {
+        if (!isPinGateOpen()) {
+            _notices.tryEmit(UiNotice.Error("Unlock with your Secret PIN first."))
+            return
+        }
         val ctx = getApplication<Application>()
         val removed = com.example.core.UninstallProtectionManager.deactivateUninstallProtection(ctx)
         _componentState.value = LauncherVisibilityManager.inspectState(ctx)
@@ -174,6 +198,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun unlockAndOpenOwnAppInfo() {
+        if (!isPinGateOpen()) {
+            _notices.tryEmit(UiNotice.Error("App Info is locked. Enter your Secret PIN first."))
+            return
+        }
         val ctx = getApplication<Application>()
         com.example.core.UninstallProtectionManager.deactivateUninstallProtection(ctx)
         _componentState.value = LauncherVisibilityManager.inspectState(ctx)
@@ -244,6 +272,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun removePin() {
         viewModelScope.launch {
             settingsStore.disablePin()
+            lastPinVerifiedAtMs = -1L
             _notices.tryEmit(UiNotice.Info("Secret PIN disabled."))
         }
     }
@@ -251,7 +280,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun verifyPin(pin: String): Boolean {
         val cur = settings.value
         if (!cur.secretPinEnabled) return true
-        return PinSecurityHelper.verifyPin(pin, cur.secretPinSalt, cur.secretPinHash)
+        val ok = PinSecurityHelper.verifyPin(pin, cur.secretPinSalt, cur.secretPinHash)
+        if (ok) lastPinVerifiedAtMs = SystemClock.elapsedRealtime()
+        return ok
     }
 
     fun updateSecretGesture(gesture: SecretGestureOption) {
@@ -283,6 +314,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         launcherStyle = preset,
                         iconShape = IconShapeOption.SQUIRCLE,
                         wallpaper = if (cur.wallpaper == WallpaperOption.SYSTEM_WALLPAPER) WallpaperOption.AURORA else cur.wallpaper,
+                        wallpaperDimAlpha = 0.22f,
+                        showSearchBar = true,
+                        showIconLabels = true
+                    )
+                    LauncherStylePreset.ONEPLUS -> cur.copy(
+                        launcherStyle = preset,
+                        accentPalette = AccentPalette.ONEPLUS_RED,
+                        themeMode = ThemeMode.DARK,
+                        iconShape = IconShapeOption.SQUIRCLE,
+                        selectedIconPackId = BuiltInIconPack.SYSTEM.id,
                         wallpaperDimAlpha = 0.22f,
                         showSearchBar = true,
                         showIconLabels = true

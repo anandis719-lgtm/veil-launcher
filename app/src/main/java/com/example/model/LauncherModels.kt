@@ -17,7 +17,8 @@ enum class AccentPalette(
     WARM_AMBER("Warm Amber", 0xFFFBBF24, 0xFFF59E0B, 0xFFFB7185),
     CRIMSON_ROSE("Crimson Rose", 0xFFFB7185, 0xFFF43F5E, 0xFFC084FC),
     COBALT_INDIGO("Cobalt Indigo", 0xFF818CF8, 0xFF6366F1, 0xFF38BDF8),
-    MONOCHROME_SLATE("Monochrome Slate", 0xFFE2E8F0, 0xFF94A3B8, 0xFF64748B)
+    MONOCHROME_SLATE("Monochrome Slate", 0xFFE2E8F0, 0xFF94A3B8, 0xFF64748B),
+    ONEPLUS_RED("OnePlus Red", 0xFFEB0028, 0xFFC4001D, 0xFFFF5A5F)
 }
 
 enum class FontChoice(val label: String) {
@@ -92,7 +93,8 @@ enum class BuiltInWidgetType(val label: String) {
 
 enum class LauncherStylePreset(val label: String, val description: String) {
     STOCK_PHONE("Stock Phone", "Borderless clock, bottom search pill & clean native feel"),
-    MODERN_GLASS("Modern Glass", "Frosted glass widgets, aurora theme & custom shapes")
+    MODERN_GLASS("Modern Glass", "Frosted glass widgets, aurora theme & custom shapes"),
+    ONEPLUS("OnePlus Oxygen", "Red-accent dark OxygenOS feel, squircle icons & frosted search pill")
 }
 
 data class AppRef(
@@ -167,12 +169,12 @@ data class LauncherSettings(
     val secretPinHint: String = "",
     val secretGesture: SecretGestureOption = SecretGestureOption.DOUBLE_TAP_HOME,
     val secretSearchCode: String = "*#8345#",
-    val launcherStyle: LauncherStylePreset = LauncherStylePreset.STOCK_PHONE,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val accentPalette: AccentPalette = AccentPalette.ELECTRIC_CYAN,
-    val fontChoice: FontChoice = FontChoice.PLUS_JAKARTA_SANS,
+    val launcherStyle: LauncherStylePreset = LauncherStylePreset.ONEPLUS,
+    val themeMode: ThemeMode = ThemeMode.DARK,
+    val accentPalette: AccentPalette = AccentPalette.ONEPLUS_RED,
+    val fontChoice: FontChoice = FontChoice.OUTFIT,
     val iconSizeDp: Int = 56,
-    val iconShape: IconShapeOption = IconShapeOption.CIRCLE,
+    val iconShape: IconShapeOption = IconShapeOption.SQUIRCLE,
     val selectedIconPackId: String = BuiltInIconPack.SYSTEM.id,
     val gridColumns: Int = 4,
     val gridRows: Int = 5,

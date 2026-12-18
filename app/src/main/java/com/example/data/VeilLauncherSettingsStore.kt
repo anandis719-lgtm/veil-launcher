@@ -234,6 +234,7 @@ class VeilLauncherSettingsStore(private val context: Context) {
         fun toJson(settings: LauncherSettings, includeSecurity: Boolean): String {
             val root = JSONObject().apply {
                 put("version", 1)
+                put("themeMigrationOnePlus", true)
                 put("isLauncherIconHiddenPref", settings.isLauncherIconHiddenPref)
                 put("autoHideWhenDefault", settings.autoHideWhenDefault)
                 if (includeSecurity) {
@@ -322,6 +323,9 @@ class VeilLauncherSettingsStore(private val context: Context) {
                 }
             }
 
+            // One-time theme migration: existing installs adopt the OnePlus default once.
+            // Any later user theme change is persisted with themeMigrationOnePlus=true.
+            val themeMigrated = root.optBoolean("themeMigrationOnePlus", false)
             LauncherSettings(
                 isLauncherIconHiddenPref = root.optBoolean("isLauncherIconHiddenPref", false),
                 autoHideWhenDefault = root.optBoolean("autoHideWhenDefault", true),
@@ -331,12 +335,12 @@ class VeilLauncherSettingsStore(private val context: Context) {
                 secretPinHint = root.optString("secretPinHint", ""),
                 secretGesture = enumOrDefault(root.optString("secretGesture"), SecretGestureOption.DOUBLE_TAP_HOME),
                 secretSearchCode = root.optString("secretSearchCode", "*#8345#").ifBlank { "*#8345#" },
-                launcherStyle = enumOrDefault(root.optString("launcherStyle"), LauncherStylePreset.STOCK_PHONE),
-                themeMode = enumOrDefault(root.optString("themeMode"), ThemeMode.SYSTEM),
-                accentPalette = enumOrDefault(root.optString("accentPalette"), AccentPalette.ELECTRIC_CYAN),
-                fontChoice = enumOrDefault(root.optString("fontChoice"), FontChoice.PLUS_JAKARTA_SANS),
+                launcherStyle = if (themeMigrated) enumOrDefault(root.optString("launcherStyle"), LauncherStylePreset.ONEPLUS) else LauncherStylePreset.ONEPLUS,
+                themeMode = if (themeMigrated) enumOrDefault(root.optString("themeMode"), ThemeMode.DARK) else ThemeMode.DARK,
+                accentPalette = if (themeMigrated) enumOrDefault(root.optString("accentPalette"), AccentPalette.ONEPLUS_RED) else AccentPalette.ONEPLUS_RED,
+                fontChoice = if (themeMigrated) enumOrDefault(root.optString("fontChoice"), FontChoice.OUTFIT) else FontChoice.OUTFIT,
                 iconSizeDp = root.optInt("iconSizeDp", 56).coerceIn(40, 72),
-                iconShape = enumOrDefault(root.optString("iconShape"), IconShapeOption.CIRCLE),
+                iconShape = if (themeMigrated) enumOrDefault(root.optString("iconShape"), IconShapeOption.SQUIRCLE) else IconShapeOption.SQUIRCLE,
                 selectedIconPackId = root.optString("selectedIconPackId", BuiltInIconPack.SYSTEM.id)
                     .ifBlank { BuiltInIconPack.SYSTEM.id },
                 gridColumns = root.optInt("gridColumns", 4).coerceIn(4, 6),
