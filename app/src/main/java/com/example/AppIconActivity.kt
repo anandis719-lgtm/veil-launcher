@@ -53,7 +53,6 @@ class AppIconActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        com.example.ads.StartIoAdManager.showSplashIfEnabled(this, savedInstanceState)
 
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -138,8 +137,5 @@ class AppIconActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshSystemState()
-        com.example.ads.StartIoAdManager.refreshDailyQuota(this)
-        com.example.ads.StartIoAdManager.preloadAppOpenInterstitial(this)
-        com.example.ads.StartIoAdManager.loadNativeAd(this, forceReload = false)
     }
 }

@@ -137,8 +137,5 @@ class SettingsActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshSystemState()
-        com.example.ads.StartIoAdManager.refreshDailyQuota(this)
-        com.example.ads.StartIoAdManager.preloadAppOpenInterstitial(this)
-        com.example.ads.StartIoAdManager.loadNativeAd(this, forceReload = false)
     }
 }

@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.ads.StartIoAdManager
 import com.example.core.LauncherRoleManager
 import com.example.core.LauncherVisibilityManager
 import com.example.core.UninstallProtectionManager
@@ -106,12 +105,7 @@ class HomeActivity : ComponentActivity() {
                     notices = viewModel.notices,
                     homeResetSignal = homeResetSignal,
                     onLaunchApp = { packageName, activityName ->
-                        StartIoAdManager.maybeShowPacedAppOpenAdThenLaunch(
-                            activity = this@HomeActivity,
-                            targetPackageName = packageName
-                        ) {
-                            viewModel.launchApp(packageName, activityName)
-                        }
+                        viewModel.launchApp(packageName, activityName)
                     },
                     onPinToHome = viewModel::pinAppToHome,
                     onPinToDock = viewModel::pinAppToDock,
@@ -176,9 +170,6 @@ class HomeActivity : ComponentActivity() {
         viewModel.refreshSystemState()
         viewModel.appsRepository.refreshApps()
         refreshInstalledWidgets()
-        StartIoAdManager.refreshDailyQuota(this)
-        StartIoAdManager.preloadAppOpenInterstitial(this)
-        StartIoAdManager.loadNativeAd(this, forceReload = false)
     }
 
     override fun onStop() {

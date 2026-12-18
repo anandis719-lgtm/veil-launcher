@@ -71,8 +71,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.ads.StartIoAdManager
 import com.example.data.InstalledAppsRepository
 import com.example.model.AppCategory
 import com.example.model.DrawerSortOption
@@ -80,8 +78,6 @@ import com.example.model.HomeItem
 import com.example.model.InstalledAppInfo
 import com.example.model.LauncherSettings
 import com.example.ui.components.AppIconTile
-import com.example.ui.components.StartIoBannerAd
-import com.example.ui.components.StartIoNativeAdCard
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,8 +111,6 @@ fun AppDrawerOverlay(
 
     val gridState = rememberLazyGridState()
     val coroutineScope = rememberCoroutineScope()
-    val adState by StartIoAdManager.state.collectAsStateWithLifecycle()
-    val showDrawerAds = true
 
     val suggestedApps = remember(apps, settings.hiddenPackages, settings.appLaunchCounts) {
         apps.filter { it.packageName !in settings.hiddenPackages }
@@ -392,18 +386,6 @@ fun AppDrawerOverlay(
                             )
                         }
 
-                        if (showDrawerAds && adState.nativeAdDetails != null) {
-                            item(span = { GridItemSpan(settings.gridColumns) }) {
-                                StartIoNativeAdCard(
-                                    nativeAd = adState.nativeAdDetails,
-                                    nativeStatus = adState.nativeStatus,
-                                    onRefreshClick = {
-                                        StartIoAdManager.loadNativeAd(context, forceReload = true)
-                                    },
-                                    modifier = Modifier.padding(top = 8.dp)
-                                )
-                            }
-                        }
                     }
 
                     // A-Z fast index rail (when sorted A-Z)
@@ -440,13 +422,6 @@ fun AppDrawerOverlay(
                         }
                     }
                 }
-            }
-
-            if (showDrawerAds) {
-                StartIoBannerAd(
-                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
-                    testTag = "drawer_startio_banner"
-                )
             }
         }
     }

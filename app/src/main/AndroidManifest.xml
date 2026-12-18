@@ -2,10 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Start.io Ad SDK required permissions -->
+    <!-- Ad slot networking (WebView renders the Steria ad tag) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
 
     <!-- Android 11+ package visibility for launcher apps, widgets, and icon packs -->
     <queries>
@@ -38,20 +37,6 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
-
-        <!-- Start.io App ID Configuration -->
-        <meta-data
-            android:name="com.startapp.sdk.APPLICATION_ID"
-            android:value="@string/startapp_app_id" />
-        <meta-data
-            android:name="com.startapp.sdk.RETURN_ADS_ENABLED"
-            android:value="false" />
-
-        <!-- Prevent StartAppInitProvider from auto-initializing before VeilLauncherApp sets test mode & consent -->
-        <provider
-            android:name="com.startapp.sdk.adsbase.StartAppInitProvider"
-            android:authorities="${applicationId}.startappinitprovider"
-            tools:node="remove" />
 
         <!-- A. HomeActivity: Actual HOME launcher activity. MUST remain enabled at all times. -->
         <activity

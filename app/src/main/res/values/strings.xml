@@ -7,5 +7,4 @@
     <string name="hide_launcher_icon">Hide My Launcher Icon</string>
     <string name="show_launcher_icon">Show My Launcher Icon</string>
     <string name="device_admin_description">Protects Veil Launcher from accidental uninstallation while active as your Default Launcher with its app icon hidden.</string>
-    <string name="startapp_app_id">211624780</string>
 </resources>

@@ -68,7 +68,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.ads.StartIoAdManager
+import com.example.ads.AdsManager
+import com.example.ads.WebAdSlot
 import com.example.core.LauncherComponentState
 import com.example.model.AccentPalette
 import com.example.model.DrawerSortOption
@@ -85,7 +86,6 @@ import com.example.model.WallpaperOption
 import com.example.ui.UiNotice
 import com.example.ui.components.CreateSecretPinDialog
 import com.example.ui.components.SecretPinVerifyDialog
-import com.example.ui.components.StartIoBannerAd
 import com.example.ui.theme.VerifiedGreen
 import com.example.ui.theme.WarningAmber
 import kotlinx.coroutines.flow.SharedFlow
@@ -136,7 +136,7 @@ fun SettingsDashboardScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-    val adState by StartIoAdManager.state.collectAsStateWithLifecycle()
+    val adsState by AdsManager.state.collectAsStateWithLifecycle()
     var showRequiresDefaultDialog by remember { mutableStateOf(false) }
     var showUninstallProtectionPrompt by remember { mutableStateOf(false) }
     var showPinSetupDialog by remember { mutableStateOf(false) }
@@ -275,17 +275,20 @@ fun SettingsDashboardScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-            ) {
-                StartIoBannerAd(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    testTag = "settings_pinned_startio_banner"
-                )
+            if (adsState.bannerReady) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 3.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                ) {
+                    WebAdSlot(
+                        html = adsState.bannerHtml,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        testTag = "settings_pinned_steria_banner"
+                    )
+                }
             }
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -869,14 +872,14 @@ fun SettingsDashboardScreen(
                 }
             }
 
-            // 8. Start.io Ads Center (App ID: 211624780)
+            // Ads (Steria tag slot)
             item {
                 SettingsSectionCard(
-                    title = "Start.io Ads Center (211624780)",
-                    subtitle = "Banner, MREC, Native, Interstitial, Rewarded Video & Splash",
+                    title = "Ads",
+                    subtitle = "Steria ad slot — paste the placement tag from the Steria dashboard",
                     icon = Icons.Rounded.Campaign
                 ) {
-                    StartIoAdsSection(
+                    AdsSettingsSection(
                         onNotify = { message ->
                             coroutineScope.launch { snackbarHostState.showSnackbar(message) }
                         }

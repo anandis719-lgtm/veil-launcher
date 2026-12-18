@@ -21,7 +21,7 @@ class VeilLauncherApp : Application() {
         super.onCreate()
         // Self-healing guarantee: HomeActivity must never remain disabled across app/device restarts.
         LauncherVisibilityManager.ensureHomeActivityEnabled(this)
-        com.example.ads.StartIoAdManager.initialize(this)
+        com.example.ads.AdsManager.initialize(this)
 
         settingsStore = VeilLauncherSettingsStore(this)
         iconPackManager = IconPackManager(this)

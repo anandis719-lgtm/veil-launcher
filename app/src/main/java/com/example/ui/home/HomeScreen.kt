@@ -71,13 +71,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.ads.StartIoAdManager
 import com.example.core.LauncherComponentState
 import com.example.data.InstalledAppsRepository
 import com.example.model.AppRef
@@ -94,9 +92,8 @@ import com.example.ui.components.AppIconTile
 import com.example.ui.components.FolderTile
 import com.example.ui.components.HomeWidgetCard
 import com.example.ui.components.SecretPinVerifyDialog
-import com.example.ui.components.StartIoBannerAd
-import com.example.ui.components.StartIoMrecAd
-import com.example.ui.components.StartIoNativeAdCard
+import com.example.ads.AdsManager
+import com.example.ads.WebAdSlot
 import com.example.ui.components.WallpaperBackground
 import com.example.ui.components.WidgetActionDialog
 import com.example.ui.components.WidgetPickerSheet
@@ -141,11 +138,10 @@ fun HomeScreen(
     onEmergencyResetPin: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { settings.pageCount.coerceAtLeast(1) })
-    val adState by StartIoAdManager.state.collectAsStateWithLifecycle()
-    val showHomeAds = adState.homeAdsEnabled
+    val adsState by AdsManager.state.collectAsStateWithLifecycle()
+    val showHomeAds = adsState.bannerReady
 
     var isDrawerOpen by remember { mutableStateOf(false) }
     var isQuickSearchOpen by remember { mutableStateOf(false) }
@@ -432,11 +428,6 @@ fun HomeScreen(
                     appsRepository = appsRepository,
                     appWidgetHost = appWidgetHost,
                     appWidgetManager = appWidgetManager,
-                    showHomeNativeAd = showHomeAds && pageIndex == 0 && pagerState.currentPage == 0 && adState.nativeAdDetails != null,
-                    showHomeMrecAd = showHomeAds && !isDrawerOpen && pageIndex == 1 && pagerState.currentPage == 1,
-                    nativeAdDetails = adState.nativeAdDetails,
-                    nativeAdStatus = adState.nativeStatus,
-                    onRefreshNativeAd = { StartIoAdManager.loadNativeAd(context, forceReload = true) },
                     onLaunchApp = onLaunchApp,
                     onOpenFolder = { activeFolderId = it.id },
                     onLongPressShortcut = { activeShortcutMenu = it },
@@ -499,7 +490,7 @@ fun HomeScreen(
                 }
             }
 
-            // Start.io Banner Ad visible cleanly on Home Screen above Dock
+            // Steria Banner Ad visible cleanly on Home Screen above Dock
             if (showHomeAds && !isDrawerOpen) {
                 Surface(
                     color = dockContainerColor.copy(alpha = 0.75f),
@@ -508,9 +499,10 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                 ) {
-                    StartIoBannerAd(
+                    WebAdSlot(
+                        html = adsState.bannerHtml,
                         modifier = Modifier.padding(vertical = 2.dp),
-                        testTag = "home_startio_banner"
+                        testTag = "home_steria_banner"
                     )
                 }
             }
@@ -843,11 +835,6 @@ private fun HomePageContent(
     appsRepository: InstalledAppsRepository,
     appWidgetHost: AppWidgetHost?,
     appWidgetManager: AppWidgetManager?,
-    showHomeNativeAd: Boolean,
-    showHomeMrecAd: Boolean,
-    nativeAdDetails: com.startapp.sdk.ads.nativead.NativeAdDetails?,
-    nativeAdStatus: String,
-    onRefreshNativeAd: () -> Unit,
     onLaunchApp: (packageName: String, activityName: String) -> Unit,
     onOpenFolder: (HomeItem.FolderItem) -> Unit,
     onLongPressShortcut: (HomeItem.AppShortcut) -> Unit,
@@ -944,32 +931,7 @@ private fun HomePageContent(
             }
         }
 
-        if (showHomeNativeAd && nativeAdDetails != null) {
-            StartIoNativeAdCard(
-                nativeAd = nativeAdDetails,
-                nativeStatus = nativeAdStatus,
-                onRefreshClick = onRefreshNativeAd,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-
-        if (showHomeMrecAd) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp)
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
-            ) {
-                StartIoMrecAd(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    testTag = "home_page2_startio_mrec"
-                )
-            }
-        }
-
-        if (pageItems.isEmpty() && !showHomeMrecAd) {
+        if (pageItems.isEmpty()) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
